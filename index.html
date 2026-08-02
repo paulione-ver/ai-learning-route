@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>學習航圖 v2 — 系統性 AI 學習</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0F1620; --ink-2:#16202C; --ink-3:#1E2A38; --deep:#0A0F16;
+    --line:#2A3A4C; --line-2:#38516A;
+    --fog:#8A9BAE; --fog-dim:#5E7185;
+    --paper:#E8EDF2;
+    --amber:#E6A94C; --amber-dim:#B5842F;
+    --charted:#5FB3B0; --charted-dim:#3C7D7A;
+    --serif:"Noto Serif TC","Songti TC",serif;
+    --sans:"Noto Sans TC","PingFang TC","Heiti TC",system-ui,sans-serif;
+    --mono:"Space Mono","Roboto Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    background:var(--ink);
+    background-image:
+      radial-gradient(120% 60% at 50% -10%, #1a2836 0%, var(--ink) 55%),
+      repeating-linear-gradient(180deg, transparent 0 46px, rgba(95,179,176,.035) 46px 47px);
+    color:var(--paper);
+    font-family:var(--sans);
+    font-size:15px;
+    line-height:1.62;
+    -webkit-font-smoothing:antialiased;
+    min-height:100svh;
+  }
+  .wrap{max-width:660px;margin:0 auto;padding:0 18px calc(56px + env(safe-area-inset-bottom))}
+
+  /* ---------- header ---------- */
+  header{padding:36px 0 14px}
+  .eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.28em;color:var(--amber-dim);text-transform:uppercase}
+  h1{font-family:var(--serif);font-weight:700;font-size:clamp(25px,7.6vw,36px);line-height:1.16;margin:10px 0 8px}
+  h1 em{font-style:normal;color:var(--amber)}
+  .sub{color:var(--fog);font-size:13.5px;max-width:46ch}
+  .sub b{color:var(--paper);font-weight:500}
+
+  /* ---------- kpi / pace ---------- */
+  .kpi{margin-top:20px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,var(--ink-2),var(--ink));overflow:hidden}
+  .kpi-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 15px}
+  .kpi-row .lb{font-size:13px;color:var(--fog)}
+  .kpi-row .lb b{display:block;color:var(--paper);font-size:14px;font-weight:500}
+  .stepper{display:flex;align-items:center;gap:4px}
+  .stepper button{width:34px;height:34px;border:1px solid var(--line-2);background:var(--ink-3);color:var(--paper);
+    border-radius:9px;font-size:19px;line-height:1;cursor:pointer;font-family:var(--mono);-webkit-tap-highlight-color:transparent}
+  .stepper button:active{background:var(--amber-dim);border-color:var(--amber)}
+  .stepper .val{font-family:var(--mono);font-size:16px;color:var(--amber);min-width:52px;text-align:center}
+  .kpi-out{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
+  .kpi-cell{padding:11px 6px;text-align:center;border-right:1px solid rgba(42,58,76,.55)}
+  .kpi-cell:last-child{border-right:0}
+  .kpi-cell .num{font-family:var(--mono);font-size:16px;color:var(--paper);display:block}
+  .kpi-cell .cap{font-size:10px;color:var(--fog-dim);letter-spacing:.06em}
+  .bar{height:4px;background:var(--deep);position:relative}
+  .bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--charted),var(--amber));transition:width .25s}
+  .bar-cap{padding:8px 15px;font-family:var(--mono);font-size:10.5px;color:var(--fog-dim);border-top:1px solid rgba(42,58,76,.4)}
+
+  /* ---------- section ---------- */
+  section{margin-top:34px}
+  h2{font-family:var(--serif);font-size:17px;font-weight:600;display:flex;align-items:baseline;gap:9px}
+  h2 span{font-family:var(--mono);font-size:11px;color:var(--amber-dim);letter-spacing:.14em}
+  .lede{color:var(--fog);font-size:13px;margin-top:7px;max-width:48ch}
+
+  /* ---------- firewall ---------- */
+  .fw{margin-top:14px;border:1px solid var(--line);border-radius:13px;overflow:hidden}
+  .fw-row{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:11px 14px;border-bottom:1px solid rgba(42,58,76,.5);background:var(--ink-2)}
+  .fw-row:last-child{border-bottom:0}
+  .fw-n{font-family:var(--mono);font-size:11px;color:var(--fog-dim);padding-top:2px}
+  .fw-b{font-size:13.5px}
+  .fw-b b{display:block;font-weight:600;font-size:13.5px}
+  .fw-b small{display:block;color:var(--fog);font-size:12px;margin-top:1px}
+  .fw-row.axis{background:rgba(230,169,76,.09)}
+  .fw-row.axis .fw-n,.fw-row.axis .fw-b b{color:var(--amber)}
+  .fw-row.out{opacity:.62}
+
+  /* ---------- station ---------- */
+  .station{margin-top:14px;border:1px solid var(--line);border-radius:14px;background:var(--ink-2);overflow:hidden}
+  .st-head{padding:14px 15px 12px;border-bottom:1px solid var(--line)}
+  .st-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .st-no{font-family:var(--mono);font-size:11px;color:var(--amber);letter-spacing:.1em}
+  .st-title{font-family:var(--serif);font-size:17px;font-weight:600}
+  .tag{font-family:var(--mono);font-size:9.5px;padding:2px 6px;border-radius:5px;letter-spacing:.08em}
+  .tag.lock{background:rgba(230,169,76,.16);color:var(--amber);border:1px solid var(--amber-dim)}
+  .tag.skim{background:rgba(94,113,133,.18);color:var(--fog);border:1px solid var(--line-2)}
+  .tag.deep{background:rgba(95,179,176,.13);color:var(--charted);border:1px solid var(--charted-dim)}
+  .st-phase{font-family:var(--mono);font-size:10.5px;color:var(--fog-dim);margin-top:4px;letter-spacing:.08em}
+  .st-goal{font-size:13.5px;color:var(--fog);margin-top:8px}
+  .st-goal b{color:var(--paper);font-weight:500}
+  .hsplit{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
+  .hsplit div{padding:9px 5px;text-align:center;border-right:1px solid rgba(42,58,76,.5)}
+  .hsplit div:last-child{border-right:0}
+  .hsplit .h{font-family:var(--mono);font-size:14px;display:block}
+  .hsplit .k{font-size:10px;color:var(--fog-dim);letter-spacing:.06em}
+  .hsplit .c .h{color:var(--charted)}
+  .hsplit .p .h{color:var(--amber)}
+  .st-body{padding:13px 15px 15px}
+  .blk{margin-top:13px}
+  .blk:first-child{margin-top:0}
+  .blk-h{font-family:var(--mono);font-size:10px;color:var(--fog-dim);letter-spacing:.16em;margin-bottom:7px}
+
+  /* ---------- course ---------- */
+  .course{display:grid;grid-template-columns:26px 1fr;gap:9px;padding:9px 0;border-top:1px solid rgba(42,58,76,.45)}
+  .course:first-of-type{border-top:0;padding-top:2px}
+  .cbox{width:22px;height:22px;border:1px solid var(--line-2);border-radius:6px;background:var(--deep);cursor:pointer;
+    padding:0;position:relative;-webkit-tap-highlight-color:transparent}
+  .cbox[aria-checked="true"]{background:var(--charted-dim);border-color:var(--charted)}
+  .cbox[aria-checked="true"]::after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:13px;color:#fff}
+  .c-name{font-size:13.5px;font-weight:500;line-height:1.45}
+  .course[data-done="1"] .c-name{color:var(--fog-dim);text-decoration:line-through}
+  .c-meta{font-family:var(--mono);font-size:10.5px;color:var(--fog-dim);margin-top:3px}
+  .c-meta .free{color:var(--charted)}
+  .c-meta .warn{color:var(--amber-dim)}
+  .c-why{font-size:12px;color:var(--fog);margin-top:4px}
+  .c-link{display:inline-flex;align-items:center;min-height:34px;margin-top:6px;padding:0 11px;
+    font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--charted);text-decoration:none;
+    background:var(--ink-3);border:1px solid var(--line-2);border-radius:8px;-webkit-tap-highlight-color:transparent}
+  .c-link:active{background:var(--deep)}
+  .course[data-done="1"] .c-link{opacity:.5}
+  .chk-date{font-family:var(--mono);font-size:10px;color:var(--fog-dim);line-height:1.6;
+    margin-top:10px;padding-top:8px;border-top:1px dashed rgba(42,58,76,.6)}
+
+  /* ---------- 5P ---------- */
+  .p5{margin-top:12px}
+  .p5 button{display:block;width:100%;min-height:44px;padding:0 12px;
+    font-family:var(--mono);font-size:11.5px;letter-spacing:.05em;color:var(--fog);
+    background:var(--ink-3);border:1px solid var(--line-2);border-radius:9px;cursor:pointer;
+    -webkit-tap-highlight-color:transparent}
+  .p5 button:active{background:var(--deep)}
+  .p5 button[data-ok="1"]{color:var(--charted);border-color:var(--charted)}
+  .p5 .hint{font-size:11px;color:var(--fog-dim);line-height:1.6;margin-top:6px}
+
+  /* ---------- trio ---------- */
+  .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  .trio div{background:var(--ink-3);border:1px solid var(--line);border-radius:9px;padding:9px 8px;text-align:center}
+  .trio .k{font-family:var(--mono);font-size:9px;color:var(--fog-dim);letter-spacing:.1em;display:block;margin-bottom:3px}
+  .trio .v{font-size:12px;line-height:1.4}
+
+  /* ---------- details ---------- */
+  details{border:1px solid var(--line);border-radius:10px;background:var(--ink-3);overflow:hidden}
+  summary{padding:10px 13px;font-size:12.5px;color:var(--paper);cursor:pointer;list-style:none;position:relative;padding-right:34px}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"＋";position:absolute;right:12px;top:9px;font-family:var(--mono);color:var(--amber);font-size:14px}
+  details[open] summary::after{content:"－"}
+  .d-body{padding:0 13px 12px}
+  .d-body ol{margin:0;padding-left:19px}
+  .d-body li{font-size:12.5px;color:var(--fog);margin-bottom:7px;line-height:1.55}
+  .d-body li b{color:var(--paper);font-weight:500}
+  .d-note{font-size:11.5px;color:var(--amber-dim);margin-top:9px;padding-top:9px;border-top:1px solid rgba(42,58,76,.6)}
+
+  /* ---------- rule ---------- */
+  .rule{margin-top:14px;border:1px solid var(--amber-dim);border-radius:12px;background:rgba(230,169,76,.07);padding:13px 15px}
+  .rule p{font-size:14px;line-height:1.7}
+  .rule b{color:var(--amber)}
+  .rule .fn{font-size:11.5px;color:var(--fog-dim);margin-top:9px;padding-top:9px;border-top:1px solid rgba(181,132,47,.35);line-height:1.55}
+
+  /* ---------- pace blocks ---------- */
+  .pb{border:1px solid var(--line);border-radius:11px;background:var(--ink-2);padding:11px 14px;margin-top:9px;display:grid;grid-template-columns:20px 1fr;gap:10px}
+  .pb .k{font-family:var(--mono);font-size:11px;color:var(--fog-dim)}
+  .pb b{font-size:13.5px;font-weight:600;display:block}
+  .pb small{font-size:12px;color:var(--fog);display:block;margin-top:2px}
+  .pb.axis{border-color:var(--amber-dim);background:rgba(230,169,76,.08)}
+  .pb.axis .k,.pb.axis b{color:var(--amber)}
+
+  /* ---------- tasks ---------- */
+  .task{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:11px 14px;border:1px solid var(--line);border-radius:11px;background:var(--ink-2);margin-top:8px}
+  .t-id{font-family:var(--mono);font-size:12px;color:var(--amber)}
+  .t-name{font-size:13.5px;font-weight:500}
+  .t-why{font-size:12px;color:var(--fog);margin-top:3px}
+
+  /* ---------- footer ---------- */
+  footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line)}
+  .store{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--mono);font-size:10.5px;color:var(--fog-dim)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--fog-dim);flex:none}
+  .dot.ok{background:var(--charted)}
+  .dot.warn{background:var(--amber)}
+  .reset{margin-left:auto;background:none;border:1px solid var(--line-2);color:var(--fog);border-radius:7px;
+    padding:5px 10px;font-family:var(--mono);font-size:10.5px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .sign{margin-top:12px;font-family:var(--mono);font-size:10px;color:var(--fog-dim);letter-spacing:.1em}
+
+  @media (max-width:400px){
+    body{font-size:14.5px}
+    .wrap{padding-left:14px;padding-right:14px}
+    h1{font-size:23px}
+    .stepper button{width:36px;height:36px}
+    .stepper .val{font-size:17px;min-width:56px}
+    .kpi-cell{padding:10px 4px} .kpi-cell .num{font-size:15px} .kpi-cell .cap{font-size:9.5px}
+    .hsplit div{padding:7px 3px} .hsplit .h{font-size:13px} .hsplit .k{font-size:9.5px}
+    .trio{grid-template-columns:1fr;gap:6px}
+    .trio div{text-align:left;display:flex;gap:9px;align-items:baseline;padding:8px 10px}
+    .trio .k{margin-bottom:0;flex:none}
+    .st-head,.st-body{padding-left:12px;padding-right:12px}
+    .fw-row{grid-template-columns:28px 1fr}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Learning Route · v2</div>
+  <h1>學習航圖 v2<br><em>系統性 AI 學習</em></h1>
+  <p class="sub">校正日 <b>2026-08-02</b>　主 KPI＝<b>能力提升／學習速度</b>。專案是做中學的手段，不是目的；商業只登記、不排程。</p>
+
+  <div class="kpi">
+    <div class="kpi-row">
+      <div class="lb">每週投入<b>調整後即時換算</b></div>
+      <div class="stepper">
+        <button id="minus" type="button" aria-label="減少">−</button>
+        <span class="val" id="hval">8h</span>
+        <button id="plus" type="button" aria-label="增加">＋</button>
+      </div>
+    </div>
+    <div class="kpi-out">
+      <div class="kpi-cell"><span class="num" id="kCourse">—</span><span class="cap">課程 h</span></div>
+      <div class="kpi-cell"><span class="num" id="kProj">—</span><span class="cap">專案 h</span></div>
+      <div class="kpi-cell"><span class="num" id="kWeek">—</span><span class="cap">主線週數</span></div>
+    </div>
+    <div class="bar"><i id="barFill" style="width:0%"></i></div>
+    <div class="bar-cap" id="barCap">課程完成 0%</div>
+  </div>
+</header>
+
+<section>
+  <h2><span>01</span>四層防火牆</h2>
+  <p class="lede">排程只服從第 1 層。往下每一層權重遞減，第 4 層完全不進本專案。</p>
+  <div class="fw">
+    <div class="fw-row axis">
+      <div class="fw-n">L1</div>
+      <div class="fw-b"><b>主軸 — 系統性學習＋助教</b><small>全部重點。課表只由這一層決定。</small></div>
+    </div>
+    <div class="fw-row">
+      <div class="fw-n">L2</div>
+      <div class="fw-b"><b>手段 — 每站一個真實小專案</b><small>專案服務學習，不是反過來。膨脹就砍。</small></div>
+    </div>
+    <div class="fw-row">
+      <div class="fw-n">L3</div>
+      <div class="fw-b"><b>訊號（最小） — 有人願用／願付一點點</b><small>只當價值回饋，記一筆就好，不設計商業機制。</small></div>
+    </div>
+    <div class="fw-row out">
+      <div class="fw-n">L4</div>
+      <div class="fw-b"><b>另案 — BGOS royalty／選產業／雙邊市場／SOW</b><small>另開專案。可複用學習成果，但不得排課表。</small></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span>02</span>航線</h2>
+  <p class="lede">時數拆成<b>課程</b>與<b>專案</b>兩欄——課程可估，專案是範圍膨脹的發生地，剎車專門盯它。</p>
+  <div id="stations"></div>
+</section>
+
+<section>
+  <h2><span>03</span>商業訊號</h2>
+  <div class="rule">
+    <p>若有人主動想用／想交資料給你試，<b>記一筆日期＋原話</b>；一旦它開始要求「先做 A 才能收錢」，<b>那一刻起歸另案</b>。</p>
+    <p class="fn">註：願意交資料，比願意付錢更早出現。<br>就這一句。不設觀察問題、不設訊號表——那會把注意力花回市場上，v1 的偏移就是這樣開始的。</p>
+  </div>
+</section>
+
+<section>
+  <h2><span>04</span>節奏與剎車</h2>
+  <div class="pb"><div class="k">A</div><div><b>JIT 學習</b><small>只學下一個交付需要的，其餘登記回補。</small></div></div>
+  <div class="pb"><div class="k">B</div><div><b>緩衝不可挪用</b><small>留給瓶頸回補與寫學習筆記。被吃掉＝下一站必然超時。</small></div></div>
+  <div class="pb axis"><div class="k">C</div><div><b>剎車</b><small>當做中學專案的範圍開始吃掉學習時間 → 停下縮小範圍。學習優先於專案完美。</small></div></div>
+  <div class="pb"><div class="k">D</div><div><b>re-review</b><small>站②每兩週｜站③每月｜配 5P 週記（Progress／Proof／Problems／Plans／Principle）。</small></div></div>
+</section>
+
+<section>
+  <h2><span>05</span>立即任務</h2>
+  <p class="lede">四項並行，不排序。L1 與 L3 同時開始。</p>
+  <div id="tasks"></div>
+</section>
+
+<footer>
+  <div class="store">
+    <span class="dot" id="sdot"></span>
+    <span id="sname">偵測中…</span>
+    <button class="reset" id="reset" type="button">重設勾選</button>
+  </div>
+  <div class="sign">主控檔＝學習主控_v2.md　·　窗燈</div>
+</footer>
+
+</div>
+
+<script>
+var STATIONS = [
+  {id:"s1", no:"站 ①", title:"立足", phase:"掃過", tag:"skim", tagText:"掃過",
+   goal:"基礎提示與 AI 素養，你大半已具備，<b>不停留</b>。", course:8, proj:0,
+   courses:[{id:"c1a", name:"Google AI Essentials／Prompting Essentials", h:"8h", plat:"Coursera", fee:"訂閱／旁聽", why:"只掃過缺口，不逐課完成"}],
+   /* 站①未查證入口：本站標為「掃過」，不值得花查證時間。要用時自己搜 Coursera。 */
+   trio:["—","—","跳過即可"], checks:null},
+
+  {id:"s2", no:"站 ②", title:"上手 Agent／LLM", phase:"浮木 → 抓握", tag:"", tagText:"",
+   goal:"能自己組出一個<b>會呼叫工具、會自我修正</b>的 Agent，並知道 MCP 補上了什麼。",
+   course:26, proj:20,
+   courses:[
+     {id:"c2a", name:"Hugging Face AI Agents Course（核心）", h:"8h", plat:"Hugging Face", fee:"免費", free:true, warn:"⚠ 無 MCP", why:"骨架＋兩張免費證；非核心單元登記回補",
+      url:"https://huggingface.co/learn/agents-course/unit0/introduction"},
+     {id:"c2b", name:"Anthropic Academy — MCP 段", h:"10h", plat:"Anthropic", fee:"免費", free:true, warn:"⚠ 英文", why:"補上 HF 缺的那一塊；你主力工具就是這條線",
+      url:"https://anthropic.skilljar.com/introduction-to-model-context-protocol"},
+     {id:"c2c", name:"Anthropic Academy — Claude Code 段", h:"8h", plat:"Anthropic", fee:"免費", free:true, warn:"⚠ 英文", why:"把「讀懂即改」變成日常，繞過無本機環境；入門可先掃 Claude Code 101",
+      url:"https://anthropic.skilljar.com/claude-code-in-action"}],
+   trio:["HF 兩張免費證","一個真實資料 Agent repo","一段講清它幫誰省了什麼"],
+   checks:[
+     "Agent 的「工具呼叫」跟你直接寫 API 呼叫差在哪？為什麼要讓模型自己決定？",
+     "MCP 解決了什麼問題？沒有 MCP，你得多寫什麼？",
+     "你的 Agent 卡在無限迴圈，你怎麼<b>分層</b>診斷（提示／工具描述／終止條件／模型）？",
+     "用白話跟一個服務業老闆解釋：這個 Agent 幫他省掉什麼？"]},
+
+  {id:"s3", no:"站 ③", title:"RAG 與部署", phase:"抓握 → 泅泳", tag:"", tagText:"",
+   goal:"能建出<b>可檢索、可評估、可部署</b>的系統，並說得出每個取捨為什麼。",
+   course:40, proj:50,
+   courses:[
+     {id:"c3a", name:"DeepLearning.AI — RAG（Zain Hasan）", h:"22h", plat:"DL.AI", fee:"訂閱", why:"主骨幹；切塊／檢索／重排的完整心智模型。5 模組＋一個電商客服 capstone",
+      url:"https://learn.deeplearning.ai/courses/retrieval-augmented-generation/information"},
+     {id:"c3b", name:"NVIDIA — Building RAG Agents with LLMs", h:"8h", plat:"NVIDIA DLI", fee:"免費", free:true, why:"免費補位＋DLI 結業證；雲端 GPU 環境，正好繞過無本機",
+      url:"https://learn.nvidia.com/courses/course-detail?course_id=course-v1%3ADLI+S-FX-15+V1"},
+     {id:"c3c", name:"DeepLearning.AI — LLMOps", h:"10h", plat:"DL.AI", fee:"訂閱", why:"只取部署與監控段，其餘登記回補"}],
+   trio:["DL.AI／NVIDIA 完成證","真實資料 RAG 系統（已部署）","一段講清它查得到什麼、查不到什麼"],
+   checks:[
+     "為什麼這份文件用這個切塊策略比另一個好？講出取捨，不要講「業界都這樣」。",
+     "檢索沒抓到正確段落，你怎麼<b>分層</b>診斷（embedding／切塊／查詢改寫／重排）？",
+     "你怎麼證明 RAG 有效？講出至少兩個評估指標，以及各自的盲點。",
+     "部署後成本從哪裡來？你會先砍哪一塊、為什麼？",
+     "為什麼不乾脆把全文塞進 context？講出至少兩個理由。"]},
+
+  {id:"s4", no:"站 ④", title:"認證", phase:"泅泳 → 立標", tag:"lock", tagText:"已鎖定",
+   goal:"把能力換成<b>對外可辨識的憑證</b>。已鎖定，不再比較選項。",
+   course:20, proj:10,
+   courses:[{id:"c4a", name:"Claude Certified Architect — Foundations", h:"20h 備考", plat:"Anthropic ／ Pearson VUE", fee:"$125", warn:"⚠ 需先入 Partner Network", why:"已鎖定；GCP PMLE 因「非轉職」淘汰。<b>擋點：報名需公司網域信箱，個人信箱不行</b>——先用 BGOS 網域申請 Partner Network（免費），這是站④的前置作業，不是考試內容",
+      url:"https://claude.com/partners"}],
+   trio:["正式認證","一份可展示的架構決策紀錄","一段講清你能替客戶決定什麼"],
+   checks:[
+     "一個要處理 10 萬份文件的客戶問你架構，你的<b>第一個問題</b>是什麼？",
+     "什麼情況下你會建議客戶「不要用 Agent」？",
+     "你怎麼估這個系統一個月的成本？講出主要成本項與變動因子。"]},
+
+  {id:"s5", no:"深水層", title:"理論（非阻塞）", phase:"卡住才下潛", tag:"deep", tagText:"非阻塞",
+   goal:"<b>不排進主線</b>。只有當上面某一站被理論卡住時才下潛，補完就上來。",
+   course:0, proj:0, extra:"50–80h（不計入主線）",
+   courses:[{id:"c5a", name:"Machine Learning Specialization（Andrew Ng）", h:"50–80h", plat:"Coursera", fee:"~$49/月", why:"卡住才下潛；數學按需；CS229／224N 研究向才需要"}],
+   trio:["—","—","—"], checks:null}
+];
+
+var TASKS = [
+  {id:"L0", name:"設定 Codespaces／Colab，確認可跑 Python／FastAPI 片段", why:"拆掉「無本機環境」這個假限制，之後每站都靠它"},
+  {id:"L1", name:"開始 Hugging Face Agents Course 單元一", why:"主線起點；核心 8h，非核心登記回補"},
+  {id:"L2", name:"建 GitHub repo（站②做中學專案骨架）", why:"先有空殼再填；沒有 repo 就沒有「產出」這個完成訊號"},
+  {id:"L3", name:"開術語三欄庫（原文·中文·類比）", why:"與 L1 同時開始，邊學邊長；這是會複利的學習資產"}
+];
+
+var STORE_KEY = "bgos_route_v2";
+var progress = { hours:8, done:{} };
+var storeTier = "none";
+
+function totalCourse(){ var t=0; for(var i=0;i<STATIONS.length;i++){ t+=STATIONS[i].course; } return t; }
+function totalProj(){ var t=0; for(var i=0;i<STATIONS.length;i++){ t+=STATIONS[i].proj; } return t; }
+function doneCourseHours(){
+  var t=0;
+  for(var i=0;i<STATIONS.length;i++){
+    var s=STATIONS[i];
+    if(s.course===0) continue;
+    var n=s.courses.length, d=0;
+    for(var j=0;j<n;j++){ if(progress.done[s.courses[j].id]) d++; }
+    t += s.course * (d/n);
+  }
+  return t;
+}
+
+/* ---------- persistence: cowork → localStorage → memory ---------- */
+function tierLabel(){
+  if(storeTier==="cowork") return {c:"ok", t:"儲存於 Cowork（跨裝置）"};
+  if(storeTier==="local")  return {c:"ok", t:"儲存於本機瀏覽器"};
+  return {c:"warn", t:"僅本次有效 — 關閉後不保留"};
+}
+function paintTier(){
+  var l=tierLabel();
+  document.getElementById("sdot").className = "dot " + l.c;
+  document.getElementById("sname").textContent = l.t;
+}
+function load(){
+  return new Promise(function(res){
+    function apply(v){
+      if(!v) return;
+      try{
+        var p=JSON.parse(v);
+        if(p && typeof p==="object"){
+          if(typeof p.hours==="number") progress.hours=p.hours;
+          if(p.done && typeof p.done==="object") progress.done=p.done;
+        }
+      }catch(e){}
+    }
+    function localPath(){
+      try{
+        var v=window.localStorage.getItem(STORE_KEY);
+        window.localStorage.setItem(STORE_KEY+"_probe","1");
+        window.localStorage.removeItem(STORE_KEY+"_probe");
+        storeTier="local"; apply(v);
+      }catch(e){ storeTier="none"; }
+    }
+    if(typeof window.storage!=="undefined" && window.storage && window.storage.get){
+      try{
+        window.storage.get(STORE_KEY).then(function(r){
+          storeTier="cowork";
+          if(r && r.value){ apply(r.value); }
+          res();
+        }).catch(function(){ localPath(); res(); });
+        return;
+      }catch(e){}
+    }
+    localPath(); res();
+  });
+}
+function save(){
+  var s=JSON.stringify(progress);
+  if(storeTier==="cowork"){
+    try{ window.storage.set(STORE_KEY, s).catch(function(){ storeTier="none"; paintTier(); }); return; }
+    catch(e){ storeTier="none"; paintTier(); return; }
+  }
+  if(storeTier==="local"){
+    try{ window.localStorage.setItem(STORE_KEY, s); }
+    catch(e){ storeTier="none"; paintTier(); }
+  }
+}
+
+/* ---------- render ---------- */
+function esc(s){ return String(s); }
+
+function stationHTML(s){
+  var h = '<div class="station" id="'+s.id+'">';
+  h += '<div class="st-head"><div class="st-top"><span class="st-no">'+s.no+'</span><span class="st-title">'+s.title+'</span>';
+  if(s.tag) h += '<span class="tag '+s.tag+'">'+s.tagText+'</span>';
+  h += '</div><div class="st-phase">'+s.phase+'</div><div class="st-goal">'+s.goal+'</div></div>';
+
+  if(s.extra){
+    h += '<div class="hsplit"><div style="grid-column:1/-1;border-right:0"><span class="h" style="color:var(--charted)">'+s.extra+'</span><span class="k">非阻塞·不計主線</span></div></div>';
+  }else{
+    h += '<div class="hsplit">'+
+         '<div class="c"><span class="h">'+s.course+'h</span><span class="k">課程</span></div>'+
+         '<div class="p"><span class="h">'+s.proj+'h</span><span class="k">專案</span></div>'+
+         '<div><span class="h" data-week="'+s.id+'">—</span><span class="k">週</span></div></div>';
+  }
+
+  h += '<div class="st-body">';
+
+  h += '<div class="blk"><div class="blk-h">教材</div>';
+  for(var i=0;i<s.courses.length;i++){
+    var c=s.courses[i];
+    var on = progress.done[c.id] ? "1" : "0";
+    h += '<div class="course" data-done="'+on+'" data-cid="'+c.id+'">';
+    h += '<button class="cbox" type="button" role="checkbox" aria-checked="'+(on==="1")+'" aria-label="標記完成"></button>';
+    h += '<div class="c-main"><div class="c-name">'+c.name+'</div>';
+    h += '<div class="c-meta">'+c.h+'　·　'+c.plat+'　·　<span class="'+(c.free?"free":"")+'">'+c.fee+'</span>';
+    if(c.warn) h += '　<span class="warn">'+c.warn+'</span>';
+    h += '</div><div class="c-why">'+c.why+'</div>';
+    if(c.url){
+      h += '<a class="c-link" href="'+c.url+'" target="_blank" rel="noopener noreferrer">開課頁 ↗</a>';
+    }
+    h += '</div></div>';
+  }
+  h += '<div class="chk-date">入口查證日 2026-08-03　·　連結會失效，內容不會：這裡只放官方入口，不放單元清單與開課日期</div>';
+  h += '</div>';
+
+  if(s.trio && s.trio[0] !== "—"){
+    h += '<div class="blk"><div class="blk-h">交付 · 三件一組</div><div class="trio">';
+    var keys=["證書","GitHub","白話"];
+    for(var t=0;t<3;t++){
+      h += '<div><span class="k">'+keys[t]+'</span><span class="v">'+s.trio[t]+'</span></div>';
+    }
+    h += '</div></div>';
+  }
+
+  if(s.checks){
+    h += '<div class="blk"><div class="blk-h">能力驗收</div><details><summary>展開 '+s.checks.length+' 題 — 答不出＝這站沒過，證書不算</summary><div class="d-body"><ol>';
+    for(var k=0;k<s.checks.length;k++){ h += '<li>'+s.checks[k]+'</li>'; }
+    h += '</ol><div class="d-note">關掉所有分頁，用講的。講不順就是沒懂——回去補那一段，不是往下走。</div></div></details></div>';
+  }
+
+  h += '<div class="blk p5"><div class="blk-h">學習日誌</div>'
+     + '<button type="button" data-p5="'+s.no+' '+s.title+'">複製本站 5P 模板</button>'
+     + '<div class="hint">貼進 <b>學習日誌.md</b> 最上方。手寫 5–8 筆後，這個格式就是站②的 MCP tool schema、站③的 RAG 語料。</div></div>';
+
+  h += '</div></div>';
+  return h;
+}
+
+function renderStations(){
+  var out="";
+  for(var i=0;i<STATIONS.length;i++){ out += stationHTML(STATIONS[i]); }
+  document.getElementById("stations").innerHTML = out;
+}
+
+function renderTasks(){
+  var out="";
+  for(var i=0;i<TASKS.length;i++){
+    var t=TASKS[i];
+    out += '<div class="task"><div class="t-id">'+t.id+'</div><div><div class="t-name">'+t.name+'</div><div class="t-why">'+t.why+'</div></div></div>';
+  }
+  document.getElementById("tasks").innerHTML = out;
+}
+
+function renderWeeks(){
+  var h = progress.hours;
+  document.getElementById("hval").textContent = h+"h";
+
+  var weekSum = 0;
+  for(var i=0;i<STATIONS.length;i++){
+    var s=STATIONS[i];
+    var tot=s.course+s.proj;
+    var w = tot===0 ? 0 : Math.max(1, Math.ceil(tot/h));
+    weekSum += w;
+    var el=document.querySelector('[data-week="'+s.id+'"]');
+    if(!el) continue;
+    el.textContent = w===0 ? "—" : w;
+  }
+
+  var tc=totalCourse(), tp=totalProj(), totalH=tc+tp;
+  document.getElementById("kCourse").textContent = tc;
+  document.getElementById("kProj").textContent = tp;
+  document.getElementById("kWeek").textContent = Math.max(1, weekSum);
+
+  var pct = tc===0 ? 0 : Math.round(doneCourseHours()/tc*100);
+  document.getElementById("barFill").style.width = pct+"%";
+  document.getElementById("barCap").textContent = "課程完成 "+pct+"%　·　主線共 "+totalH+"h";
+}
+
+function render(){
+  renderStations();
+  renderTasks();
+  renderWeeks();
+  paintTier();
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", function(e){
+  var box = e.target.closest ? e.target.closest(".cbox") : null;
+  if(!box) return;
+  var row = box.parentNode;
+  var cid = row.getAttribute("data-cid");
+  if(!cid) return;
+  var now = !progress.done[cid];
+  if(now){ progress.done[cid]=true; } else { delete progress.done[cid]; }
+  box.setAttribute("aria-checked", now ? "true" : "false");
+  row.setAttribute("data-done", now ? "1" : "0");
+  save();
+  renderWeeks();
+});
+
+/* 5P 模板複製 — 零依賴：剪貼簿失敗就退回 selection，再失敗就 prompt */
+function p5Text(st){
+  var d = new Date(), p = function(n){ return (n<10?"0":"")+n; };
+  var day = d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());
+  return [
+    "## "+day+"　"+st,
+    "",
+    "- **Progress**　今天實際做了什麼（動詞開頭，不寫「看完了」）：",
+    "- **Proof**　可運行的證據（commit / 檔名 / 截圖 / 一段能跑的 code）：",
+    "- **Problems**　卡在哪？擋住哪個下一步？→ 回補項：",
+    "- **Plans**　下一次開場第一個動作：",
+    "- **Principle**　這次學到、可遷移到別處的一句話：",
+    ""
+  ].join("\n");
+}
+function p5Copy(btn){
+  var txt = p5Text(btn.getAttribute("data-p5") || "");
+  var ok = function(){
+    btn.setAttribute("data-ok","1");
+    var old = btn.textContent;
+    btn.textContent = "已複製 ✓　貼進 學習日誌.md";
+    setTimeout(function(){ btn.textContent = old; btn.removeAttribute("data-ok"); }, 2400);
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(ok, function(){ p5Fallback(txt, ok); });
+  } else {
+    p5Fallback(txt, ok);
+  }
+}
+function p5Fallback(txt, ok){
+  try{
+    var ta = document.createElement("textarea");
+    ta.value = txt;
+    ta.setAttribute("readonly","");
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+    document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, txt.length);
+    var done = document.execCommand("copy");
+    document.body.removeChild(ta);
+    if(done){ ok(); return; }
+  }catch(err){}
+  window.prompt("自動複製被瀏覽器擋下（社群內建瀏覽器常見）。長按選取全部後複製：", txt);
+}
+document.addEventListener("click", function(e){
+  var btn = e.target.closest ? e.target.closest("[data-p5]") : null;
+  if(btn){ p5Copy(btn); }
+});
+
+document.getElementById("plus").addEventListener("click", function(){
+  if(progress.hours < 20){ progress.hours++; save(); renderWeeks(); }
+});
+document.getElementById("minus").addEventListener("click", function(){
+  if(progress.hours > 3){ progress.hours--; save(); renderWeeks(); }
+});
+document.getElementById("reset").addEventListener("click", function(){
+  progress.done = {};
+  save();
+  render();
+});
+
+load().then(render);
+</script>
+</body>
+</html>
